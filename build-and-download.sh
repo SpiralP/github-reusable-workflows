@@ -58,6 +58,21 @@ if test -n "${DISPATCHED_RUN_ID_FILE:-}"; then
   printf '%s' "$RUN_ID" > "$DISPATCHED_RUN_ID_FILE"
 fi
 
+# GitHub intermittently 404s a run (or its *jobs* listing) for a few seconds
+# after dispatch -- the run ID is returned before every API backend can resolve
+# it (github.com/orgs/community/discussions/213196). `gh run watch` fetches both,
+# so it used to die instantly with `failed to get jobs: HTTP 404`, and the EXIT
+# trap above would then delete the just-pushed tag before the run even started.
+# Poll the deepest endpoint until it resolves; give up after ~60s so a bogus run
+# ID still fails instead of hanging here.
+echo "Waiting for run $RUN_ID to become queryable"
+for _ in $(seq 30); do
+  if gh api "repos/{owner}/{repo}/actions/runs/$RUN_ID/jobs" --silent; then
+    break
+  fi
+  sleep 2
+done
+
 echo "Watching run $RUN_ID"
 gh run watch "$RUN_ID" --compact --exit-status --interval 5
 
