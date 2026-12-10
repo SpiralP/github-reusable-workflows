@@ -50,5 +50,27 @@ runs:
         # unexpectedly found" if a prior attempt's copy lingers.
         overwrite: true
 
+    - name: Wait for the artifact to be listable
+      # `actions/deploy-pages` looks the artifact up in the artifact service on
+      # the very next step. That lookup can come back empty for an artifact
+      # finalized a few hundred ms earlier (actions/deploy-pages#451), failing
+      # the deploy with `Found 0 artifact(s)`. Poll until it shows up so the
+      # deploy step never races the service.
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        RUN_ID: ${{ github.run_id }}
+        ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      run: |
+        url="repos/$REPO/actions/runs/$RUN_ID/artifacts?name=$ARTIFACT_NAME"
+        for _ in $(seq 1 20); do
+          count="$(gh api "$url" --jq '.artifacts | length' 2>/dev/null || echo 0)"
+          if [ "$count" -ge 1 ]; then exit 0; fi
+          sleep 2
+        done
+        echo "::error::$ARTIFACT_NAME artifact never became visible in run $RUN_ID" >&2
+        exit 1
+
     - id: deployment
       uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
