@@ -1,19 +1,13 @@
 {
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.11";
-
-    # `build-and-download.sh` relies on gh >= 2.87.0, which prints the
-    # dispatched run's URL on stdout in non-TTY mode (cli/cli#12695,
-    # released 2026-02-18). nixos-25.11 ships gh 2.83.2, so pull just
-    # gh from unstable via an overlay below.
-    nixpkgs-unstable.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
   };
 
-  outputs = { nixpkgs, nixpkgs-unstable, ... }:
+  outputs = { nixpkgs, ... }:
     let
       inherit (nixpkgs) lib;
 
-      makePackages = (pkgs: pkgsUnstable: {
+      makePackages = (pkgs: {
         release-success = pkgs.writeShellApplication {
           name = "release-success";
           runtimeInputs = with pkgs; [
@@ -38,7 +32,7 @@
           runtimeInputs = with pkgs; [
             coreutils
             findutils
-            pkgsUnstable.gh
+            gh
             git
           ];
           text = builtins.readFile ./build-and-download.sh;
@@ -48,7 +42,7 @@
           name = "semantic-release";
           runtimeInputs = with pkgs; [
             coreutils
-            pkgsUnstable.gh
+            gh
             jq
           ];
           runtimeEnv =
@@ -92,8 +86,7 @@
           pkgs = import nixpkgs {
             inherit system;
           };
-          pkgsUnstable = nixpkgs-unstable.legacyPackages.${system};
-          packages = makePackages pkgs pkgsUnstable;
+          packages = makePackages pkgs;
           packagesWithDefault = packages // {
             default = pkgs.linkFarmFromDrvs "default" (builtins.attrValues packages);
           };
