@@ -15,13 +15,13 @@ for path in $REPLACE_FILES; do
   filename="$(basename "$path")"
   if test "$filename" = "Cargo.toml" || test "$filename" = "Cargo.lock"; then
     echo "Replacing version in $path"
-    sd \
+    sd -A \
       "(name = \"${PACKAGE_NAME}[^\"]*\"\nversion = \")[^\"]+(\")" \
       "\${1}${NEW_VERSION}\${2}" \
       "$path"
   elif test "$filename" = "package.json" || test "$filename" = "package-lock.json"; then
     echo "Replacing version in $path"
-    sd \
+    sd -A \
       "(\s+\"name\": \"${PACKAGE_NAME}[^\"]*\",\n\s+\"version\": \")[^\"]+(\")" \
       "\${1}${NEW_VERSION}\${2}" \
       "$path"
